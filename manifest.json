@@ -1,0 +1,17 @@
+{
+  "name": "AY-YILDIZ — Sesli Asistan",
+  "short_name": "AY-YILDIZ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2B0203",
+  "theme_color": "#E30A17",
+  "lang": "tr",
+  "description": "Türkçe sesli komutla çalışan kişisel asistan",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

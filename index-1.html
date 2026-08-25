@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#E30A17">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>AY-YILDIZ — Sesli Asistan</title>
+<style>
+  :root{
+    --red:#E30A17;
+    --red-dark:#A5060F;
+    --red-deep:#2B0203;
+    --white:#FFFFFF;
+    --cream:#FFF5F5;
+    --muted:#E8A0A4;
+    --text:#FFF0F0;
+    --line:#7A1015;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 50% -10%, #C4111A 0%, transparent 55%),
+      linear-gradient(180deg, var(--red-deep), #1A0102 60%);
+    color:var(--text);
+    font-family:'IBM Plex Mono','Courier New',monospace;
+    display:flex;
+    flex-direction:column;
+    min-height:100dvh;
+    overflow:hidden;
+  }
+
+  header{
+    padding:16px 18px 10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand svg{width:22px;height:22px;}
+  .brand-name{font-size:16px; font-weight:700; letter-spacing:0.2em; color:var(--white);}
+  .sys-time{font-size:11px; color:var(--muted); letter-spacing:0.05em;}
+
+  main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:10px 0 0;
+  }
+
+  .status-line{
+    font-size:11px; letter-spacing:0.2em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:14px; min-height:14px; transition:color .25s;
+  }
+  .status-line.listening{color:var(--white);}
+  .status-line.speaking{color:#FFD9DB;}
+
+  .core-wrap{position:relative; width:250px; height:250px; display:flex; align-items:center; justify-content:center;}
+  svg.hud{position:absolute; inset:0; width:100%; height:100%; overflow:visible;}
+  .ring{fill:none; stroke:var(--line); stroke-width:1;}
+  .amp-ring{fill:none; stroke:var(--white); opacity:.5; transform-origin:125px 125px; transition:opacity .2s;}
+  .arc-active{
+    fill:none; stroke:var(--white); stroke-width:2; stroke-linecap:round;
+    filter:drop-shadow(0 0 4px #ffffffaa);
+    transform-origin:125px 125px; animation:spin 6s linear infinite;
+  }
+  .arc-active.rev{animation-direction:reverse; animation-duration:9s; opacity:.55;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .core{
+    position:relative; width:92px; height:92px; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, var(--red), var(--red-dark) 75%);
+    border:1px solid #ffffff40;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:3;
+    transition:box-shadow .3s, transform .12s;
+  }
+  .core:active{transform:scale(0.95);}
+  .core.on{ box-shadow:0 0 40px -2px rgba(255,255,255,0.55), inset 0 0 20px rgba(255,255,255,0.15); }
+  .core svg.crescent{width:34px;height:34px;}
+
+  .hint{ font-size:11.5px; color:var(--muted); text-align:center; max-width:270px; margin-top:16px; line-height:1.6; }
+
+  .wake-toggle{
+    margin-top:16px; font-size:11px; color:var(--muted);
+    display:flex; align-items:center; gap:7px;
+    padding:8px 14px; border:1px solid var(--line); border-radius:20px; cursor:pointer;
+  }
+  .wake-toggle #wakeDot{width:7px;height:7px;border-radius:50%; background:var(--muted);}
+  .wake-toggle.active{color:var(--white); border-color:#ffffff60;}
+  .wake-toggle.active #wakeDot{background:var(--white); box-shadow:0 0 8px var(--white); animation:blink 1.4s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  /* ---- panel ---- */
+  .panel{ width:100%; background:#1A0102; border-top:1px solid var(--line); display:flex; flex-direction:column; max-height:40vh; }
+  .panel-head{ display:flex; justify-content:space-between; align-items:center; padding:9px 16px; font-size:10px; letter-spacing:0.15em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); }
+  .log{ overflow-y:auto; padding:12px 16px 10px; font-size:12.5px; line-height:1.6; flex:1; }
+  .line{margin-bottom:10px; display:flex; gap:8px;}
+  .line .who{flex-shrink:0; width:46px; font-size:10px; padding-top:2px;}
+  .line.user .who{color:#FFD9DB;}
+  .line.ai .who{color:var(--white);}
+  .line .txt{opacity:0.92;}
+  .line.system .txt{color:var(--muted); font-style:italic;}
+  .line img{max-width:140px; border-radius:6px; border:1px solid var(--line); margin-top:4px;}
+
+  .chips{ display:flex; gap:7px; overflow-x:auto; padding:0 16px 10px; }
+  .chip{ flex-shrink:0; font-size:10.5px; color:var(--muted); border:1px solid var(--line); padding:6px 10px; border-radius:2px; white-space:nowrap; }
+
+  .input-row{ display:flex; gap:8px; padding:10px 16px 14px; border-top:1px solid var(--line); }
+  .input-row input{
+    flex:1; background:#2B0203; border:1px solid var(--line); border-radius:20px;
+    padding:10px 14px; color:var(--text); font-family:inherit; font-size:13px; outline:none;
+  }
+  .input-row input::placeholder{color:var(--muted);}
+  .input-row button{
+    background:var(--red); border:none; color:white; width:40px; height:40px; border-radius:50%;
+    font-size:16px; cursor:pointer; flex-shrink:0;
+  }
+  ::-webkit-scrollbar{width:0;height:0;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="4"/><circle cx="42" cy="50" r="30" fill="#E30A17"/><circle cx="54" cy="50" r="30" fill="#2B0203"/><polygon points="62,38 65,47 74,47 67,53 70,62 62,56 54,62 57,53 50,47 59,47" fill="#fff"/></svg>
+    <div class="brand-name">AY-YILDIZ</div>
+  </div>
+  <div class="sys-time" id="sysTime">--:--</div>
+</header>
+
+<main>
+  <div class="status-line" id="statusLine">BEKLEMEDE</div>
+  <div class="core-wrap">
+    <svg class="hud" viewBox="0 0 250 250">
+      <circle class="ring" cx="125" cy="125" r="122"/>
+      <circle class="ring" cx="125" cy="125" r="103"/>
+      <circle class="amp-ring" id="ampRing" cx="125" cy="125" r="86"/>
+      <path class="arc-active" d="M125 4 A121 121 0 0 1 242 87"/>
+      <path class="arc-active rev" d="M8 145 A121 121 0 0 1 58 242"/>
+    </svg>
+    <div class="core" id="core">
+      <svg class="crescent" viewBox="0 0 100 100"><circle cx="38" cy="50" r="26" fill="#fff"/><circle cx="48" cy="50" r="22" fill="var(--red)"/><polygon points="66,38 69,47 78,47 71,53 74,62 66,56 58,62 61,53 54,47 63,47" fill="#fff"/></svg>
+    </div>
+  </div>
+  <div class="hint" id="hint">Etkinleştirmek için çekirdeğe dokun</div>
+  <div class="wake-toggle" id="wakeToggle"><span id="wakeDot"></span> Sürekli dinleme ("asistan" diyerek)</div>
+</main>
+
+<div class="panel">
+  <div class="panel-head"><span>GÜNLÜK</span><span id="logCount">0 KAYIT</span></div>
+  <div class="log" id="log">
+    <div class="line system"><div class="who">sistem</div><div class="txt">Sistem hazır. Sesle veya yazarak komut verebilirsiniz.</div></div>
+  </div>
+  <div class="chips">
+    <div class="chip">"saat kaç"</div>
+    <div class="chip">"whatsapp aç"</div>
+    <div class="chip">"fotoğraf çek"</div>
+    <div class="chip">"youtube da kedi ara"</div>
+    <div class="chip">"ahmeti ara"</div>
+    <div class="chip">"harita aç"</div>
+  </div>
+  <div class="input-row">
+    <input type="text" id="textInput" placeholder="Komut yazın…">
+    <button id="sendBtn">➤</button>
+  </div>
+  <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+</div>
+
+<script>
+(function(){
+  const core = document.getElementById('core');
+  const statusLine = document.getElementById('statusLine');
+  const log = document.getElementById('log');
+  const logCount = document.getElementById('logCount');
+  const hint = document.getElementById('hint');
+  const ampRing = document.getElementById('ampRing');
+  const sysTime = document.getElementById('sysTime');
+  const wakeToggle = document.getElementById('wakeToggle');
+  const textInput = document.getElementById('textInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const cameraInput = document.getElementById('cameraInput');
+
+  let entries = 0, listening = false, wakeMode = false;
+  let recognition = null, audioCtx, analyser, micStream, rafId;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  // ---- Kişi rehberi: burayı kendi kişilerinle güncelleyebilirsin ----
+  const rehber = {
+    'ahmet': '05001112233',
+    'anne': '05009998877',
+    'baba': '05004445566'
+  };
+
+  function tickClock(){
+    const n = new Date();
+    sysTime.textContent = n.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  function addLine(who, text, imgUrl){
+    const div = document.createElement('div');
+    div.className = 'line ' + who;
+    div.innerHTML = '<div class="who">' + (who==='user'?'siz':who==='ai'?'nova':'sistem') + '</div><div class="txt"></div>';
+    div.querySelector('.txt').textContent = text;
+    if (imgUrl){
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      div.querySelector('.txt').appendChild(document.createElement('br'));
+      div.querySelector('.txt').appendChild(img);
+    }
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    entries++; logCount.textContent = entries + ' KAYIT';
+  }
+
+  function setStatus(state, text){
+    statusLine.textContent = text;
+    statusLine.className = 'status-line' + (state ? ' ' + state : '');
+  }
+
+  function startVisualizer(stream){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    function tick(){
+      analyser.getByteFrequencyData(data);
+      let sum=0; for(let i=0;i<data.length;i++) sum+=data[i];
+      const avg = sum/data.length, scale = 1 + (avg/255)*0.5;
+      ampRing.style.transform = 'scale(' + scale + ')';
+      ampRing.style.opacity = 0.25 + (avg/255)*0.6;
+      rafId = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+  function stopVisualizer(){
+    if (rafId) cancelAnimationFrame(rafId);
+    ampRing.style.transform='scale(1)'; ampRing.style.opacity=0.5;
+    if (audioCtx) audioCtx.close();
+    if (micStream) micStream.getTracks().forEach(t=>t.stop());
+  }
+
+  function speak(text, onEnd){
+    addLine('ai', text);
+    setStatus('speaking', 'YANIT VERİYOR');
+    if (!('speechSynthesis' in window)) { setStatus('', 'BEKLEMEDE'); if(onEnd) onEnd(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang='tr-TR'; u.rate=1.02; u.pitch=0.95;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('tr'));
+    if (v) u.voice = v;
+    u.onend = () => { setStatus('', 'BEKLEMEDE'); if(onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+
+  function openIntentOrUrl(url, fallbackMsg){
+    try { window.open(url, '_blank'); } catch(e){ addLine('system', fallbackMsg || 'Açılamadı.'); }
+  }
+
+  // ---- Komut yönlendirici ----
+  function handleCommand(raw){
+    const t = raw.toLowerCase().trim();
+
+    if (t.includes('saat kaç') || t.includes('saat ne')) {
+      const now = new Date();
+      return speak('Şu an saat ' + now.getHours() + ':' + now.getMinutes().toString().padStart(2,'0') + '.');
+    }
+    if (t.includes('günlerden ne') || t.includes('tarih')) {
+      const days=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+      const now = new Date();
+      return speak('Bugün ' + days[now.getDay()] + ', ' + now.toLocaleDateString('tr-TR') + '.');
+    }
+    if (t.includes('şaka')) {
+      const jokes=['Bilgisayar neden üşür? Çünkü pencereleri açık kalır.','İki anten evlenmiş, düğün harika geçmiş.','Matematik kitabı neden üzgün? Çünkü çok fazla problemi var.'];
+      return speak(jokes[Math.floor(Math.random()*jokes.length)]);
+    }
+    if (t.includes('kimsin') || t.includes('adın ne')) {
+      return speak('Ben senin sesli asistanınım. Uygulama açabilir, arama başlatabilir ve fotoğraf çekebilirim.');
+    }
+    const mathMatch = t.match(/(\d+)\s*(çarpı|artı|eksi|bölü)\s*(\d+)/);
+    if (mathMatch) {
+      const a=parseFloat(mathMatch[1]), op=mathMatch[2], b=parseFloat(mathMatch[3]);
+      let res = op==='çarpı'?a*b:op==='artı'?a+b:op==='eksi'?a-b:a/b;
+      return speak('Sonuç ' + res + '.');
+    }
+
+    // ---- Telefon kontrolü ----
+    if (t.includes('whatsapp')) { speak('WhatsApp açılıyor.'); return openIntentOrUrl('https://wa.me/', 'WhatsApp açılamadı.'); }
+    if (t.includes('instagram')) { speak('Instagram açılıyor.'); return openIntentOrUrl('https://instagram.com', 'Instagram açılamadı.'); }
+    if (t.includes('harita')) { speak('Harita açılıyor.'); return openIntentOrUrl('https://maps.google.com', 'Harita açılamadı.'); }
+    if (t.includes('youtube')) {
+      const q = t.replace('youtube', '').replace('da ara', '').replace('de ara', '').replace('ara', '').trim();
+      speak(q ? (q + ' için YouTube açılıyor.') : 'YouTube açılıyor.');
+      return openIntentOrUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(q));
+    }
+    if (t.includes('google') && t.includes('ara')) {
+      const q = t.replace('google', '').replace('da ara', '').replace('de ara', '').replace('ara', '').trim();
+      speak(q + ' için arama yapılıyor.');
+      return openIntentOrUrl('https://www.google.com/search?q=' + encodeURIComponent(q));
+    }
+    if (t.includes('fotoğraf çek') || t.includes('resim çek')) {
+      speak('Kamera açılıyor.');
+      cameraInput.click();
+      return;
+    }
+    if (t.includes('ara') && !t.includes('youtube') && !t.includes('google')) {
+      let found = null;
+      for (const isim in rehber) { if (t.includes(isim)) { found = isim; break; } }
+      if (found) {
+        speak(found + ' aranıyor. Onaylamak için arama tuşuna basın.');
+        return openIntentOrUrl('tel:' + rehber[found]);
+      }
+      const numMatch = t.match(/(\d{4,})/);
+      if (numMatch) {
+        speak('Numara aranıyor. Onaylamak için arama tuşuna basın.');
+        return openIntentOrUrl('tel:' + numMatch[1]);
+      }
+      return speak('Kimi aramak istediğinizi anlayamadım. Rehberde şu kişiler var: ' + Object.keys(rehber).join(', ') + '.');
+    }
+    if (t.includes('merhaba') || t.includes('selam')) return speak('Merhaba, size nasıl yardımcı olabilirim?');
+
+    return speak('Bu komutu henüz tanımıyorum.');
+  }
+
+  cameraInput.addEventListener('change', () => {
+    if (cameraInput.files && cameraInput.files[0]) {
+      const url = URL.createObjectURL(cameraInput.files[0]);
+      addLine('system', 'Fotoğraf çekildi:', url);
+      speak('Fotoğraf kaydedildi.');
+    }
+  });
+
+  // ---- Yazı ile komut ----
+  function submitText(){
+    const val = textInput.value.trim();
+    if (!val) return;
+    addLine('user', val);
+    handleCommand(val);
+    textInput.value = '';
+  }
+  sendBtn.addEventListener('click', submitText);
+  textInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitText(); });
+
+  // ---- Ses ile komut ----
+  function startListening(oneShot){
+    if (!SR){ addLine('system','Bu tarayıcı sesli tanımayı desteklemiyor.'); return; }
+    if (!micStream){
+      navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{ micStream=s; startVisualizer(s); }).catch(()=>{});
+    }
+    recognition = new SR();
+    recognition.lang = 'tr-TR';
+    recognition.interimResults = false;
+    recognition.continuous = !oneShot;
+
+    recognition.onstart = () => {
+      listening = true; core.classList.add('on');
+      setStatus('listening', wakeMode ? 'UYANDIRMA BEKLENİYOR' : 'DİNLİYOR');
+      hint.textContent = wakeMode ? '"Asistan" diyerek başlayın…' : 'Konuşabilirsiniz…';
+    };
+    recognition.onresult = (e) => {
+      const said = e.results[e.results.length-1][0].transcript;
+      if (wakeMode){
+        const lower = said.toLowerCase();
+        if (lower.includes('asistan')){
+          const after = lower.split('asistan').slice(1).join('asistan').trim();
+          addLine('user', said);
+          after.length > 1 ? handleCommand(after) : speak('Dinliyorum.');
+        }
+      } else {
+        addLine('user', said);
+        handleCommand(said);
+      }
+    };
+    recognition.onerror = (e) => { addLine('system', 'HATA: ' + e.error); };
+    recognition.onend = () => {
+      listening = false; core.classList.remove('on');
+      if (wakeMode){ setTimeout(() => { if (wakeMode) startListening(false); }, 300); }
+      else {
+        stopVisualizer();
+        hint.textContent = 'Etkinleştirmek için çekirdeğe dokun';
+        if (statusLine.textContent.includes('DİNLİYOR') || statusLine.textContent.includes('UYANDIRMA')) setStatus('', 'BEKLEMEDE');
+      }
+    };
+    recognition.start();
+  }
+  function stopListening(){ if (recognition) recognition.stop(); }
+
+  core.addEventListener('click', () => {
+    if (wakeMode) return;
+    if (listening) stopListening(); else startListening(true);
+  });
+
+  wakeToggle.addEventListener('click', () => {
+    wakeMode = !wakeMode;
+    wakeToggle.classList.toggle('active', wakeMode);
+    if (wakeMode){ addLine('system','Sürekli dinleme açıldı.'); startListening(false); }
+    else { addLine('system','Sürekli dinleme kapatıldı.'); stopListening(); stopVisualizer(); setStatus('','BEKLEMEDE'); hint.textContent='Etkinleştirmek için çekirdeğe dokun'; }
+  });
+
+  window.addEventListener('load', () => {
+    setTimeout(() => speak('Sistem hazır. Emrinizi bekliyorum.'), 500);
+    if ('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+  });
+})();
+</script>
+</body>
+</html>
